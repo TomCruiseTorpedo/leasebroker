@@ -1,7 +1,7 @@
 {
   "name": "leasebroker",
   "version": "0.4.0",
-  "description": "Local-first broker that issues time-bounded, narrowly-scoped capability leases to AI agents and MCP servers, instead of standing permissions.",
+  "description": "Capability leases for AI agents and MCP servers: signed (PASETO v4.public), scoped, time-boxed and revocable, with an MCP enforcement proxy, a human approval gate and a tamper-evident hash-chained audit log. Local-first.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TomCruiseTorpedo/leasebroker.git"
@@ -13,14 +13,28 @@
   "keywords": [
     "mcp",
     "model-context-protocol",
+    "mcp-proxy",
+    "ai-agents",
     "agent",
     "llm",
+    "agent-security",
+    "agent-governance",
     "capability",
-    "least-privilege",
-    "security",
+    "capability-lease",
     "lease",
+    "least-privilege",
+    "deny-by-default",
     "authorization",
-    "proxy"
+    "access-control",
+    "security",
+    "proxy",
+    "paseto",
+    "audit-log",
+    "tamper-evident",
+    "human-in-the-loop",
+    "a2a",
+    "opentimestamps",
+    "opentelemetry"
   ],
   "type": "module",
   "license": "Apache-2.0",
