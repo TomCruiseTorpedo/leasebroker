@@ -12,7 +12,7 @@ It is least-privilege made operational for agentic systems: OAuth-scopes-meets-t
 
 ## Non-Goals
 
-- NOT an identity provider / not user authentication — it governs **capabilities** (what may be done), assuming agent identity is established upstream.
+- NOT an identity provider / not user authentication — it governs **capabilities** (what may be done), assuming agent identity is established upstream, for example by a Workload Authorization Grant the broker verifies (ADR-H, `docs/agent-identity.md`).
 - NOT a general-purpose secrets manager — it brokers *use* of a capability, it does not aim to be the vault of record.
 - NOT a network firewall or sandbox — enforcement is at the capability/request layer, not the kernel/network layer.
 - NOT a multi-tenant cloud service in v1 — **local-first**, single-operator. Distribution is a later concern.

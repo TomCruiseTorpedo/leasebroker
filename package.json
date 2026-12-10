@@ -67,6 +67,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@noble/ed25519": "^3.3.0",
     "@opentelemetry/api-logs": "^0.220.0",
+    "jose": "^6.2.3",
     "minimatch": "^11.0.12",
     "zod": "^4.6.7"
   },

@@ -50,7 +50,8 @@ export interface WiredComponents {
  * than a general caveat they must go looking for.
  *
  * Rules without `agentId` do not depend on this at all, which is why a policy
- * that has none stays silent.
+ * that has none stays silent. Neither do rules with `requireVerified: true`:
+ * they match only agents a Workload Authorization Grant verified.
  */
 export function agentScopedRuleWarning(agentScopedRuleIds: readonly string[]): string | null {
   if (agentScopedRuleIds.length === 0) return null;
@@ -96,8 +97,10 @@ export function wireComponents(state: CliState, rulesFile?: string): WiredCompon
   // Enforcer
   const enforcer = new LeaseEnforcer(signer, state.revocationList, state.spendLedger);
 
+  // A rule with requireVerified matches only grant-verified agents, so its
+  // agentId is a verified principal, not a self-declared name: no warning.
   const agentScopedRuleIds = rules
-    .filter((rule) => rule.agentId !== undefined)
+    .filter((rule) => rule.agentId !== undefined && rule.requireVerified !== true)
     .map((rule) => rule.ruleId);
 
   return { broker, enforcer, signer, agentScopedRuleIds };

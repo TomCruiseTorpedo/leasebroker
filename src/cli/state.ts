@@ -17,6 +17,7 @@ import type { AuditIntegrity } from '../audit/index.js';
 import { InMemoryPendingStore } from '../audit/index.js';
 import { InMemoryRevocationList } from '../audit/index.js';
 import { InMemorySpendLedger, InMemoryDurationLedger } from '../audit/index.js';
+import { InMemoryJtiStore } from '../identity/index.js';
 import { generateKeyPair, keyPairFromSeed } from '../signing/index.js';
 import type { KeyPair } from '../signing/index.js';
 import { acquireFileLock, FileLockTimeout } from './file-lock.js';
@@ -315,6 +316,33 @@ export function saveDurationLedger(stateDir: string, ledger: InMemoryDurationLed
   writeFileAtomic(join(stateDir, 'duration.json'), JSON.stringify(ledger.toJSON(), null, 2));
 }
 
+// ---------------------------------------------------------------------------
+// Workload Authorization Grant replay store
+// ---------------------------------------------------------------------------
+
+/**
+ * Load the grant replay store from `wag-jti.json`.
+ *
+ * A corrupt or missing file starts empty: entries only live as long as the
+ * grants they guard (minutes), so the worst case is that a grant accepted in
+ * the last few minutes could be presented once more. Refusing to load would
+ * instead block every request.
+ */
+export function loadJtiStore(stateDir: string): InMemoryJtiStore {
+  const path = join(stateDir, 'wag-jti.json');
+  if (!existsSync(path)) return new InMemoryJtiStore();
+  try {
+    return InMemoryJtiStore.fromJSON(JSON.parse(readFileSync(path, 'utf8')));
+  } catch {
+    return new InMemoryJtiStore();
+  }
+}
+
+export function saveJtiStore(stateDir: string, store: InMemoryJtiStore): void {
+  ensureDir(stateDir);
+  writeFileAtomic(join(stateDir, 'wag-jti.json'), JSON.stringify(store.toJSON(), null, 2));
+}
+
 export function saveSpendLedger(stateDir: string, ledger: InMemorySpendLedger): void {
   ensureDir(stateDir);
   const internal = ledger as unknown as { ledger: Map<string, { spent: number; cap: number }> };
@@ -340,6 +368,8 @@ export interface CliState {
   spendLedger: InMemorySpendLedger;
   /** Bounds total granted lease time per policy rule (renewal accretion). */
   durationLedger: InMemoryDurationLedger;
+  /** Workload Authorization Grant ids already accepted (replay protection). */
+  jtiStore: InMemoryJtiStore;
 }
 
 export function loadState(stateDir: string): CliState {
@@ -361,6 +391,7 @@ export function loadState(stateDir: string): CliState {
     revocationList: loadRevocationList(stateDir),
     spendLedger: loadSpendLedger(stateDir),
     durationLedger: loadDurationLedger(stateDir),
+    jtiStore: loadJtiStore(stateDir),
   };
 }
 
@@ -382,6 +413,8 @@ export function saveState(state: CliState): void {
   savePendingStore(state.stateDir, state.pendingStore);
   saveSpendLedger(state.stateDir, state.spendLedger);
   saveDurationLedger(state.stateDir, state.durationLedger);
+  // A consumed grant id is enforcement state too: write it before the log.
+  saveJtiStore(state.stateDir, state.jtiStore);
   saveAuditSink(state.stateDir, state.auditSink);
 }
 

@@ -103,17 +103,26 @@ const COMMAND_HELP: Record<string, string> = {
 leasebroker request — submit a lease request
 
 USAGE
-  leasebroker request [--request <json>] [--rules-file <path>]
+  leasebroker request [--request <json>] [--rules-file <path>] [--wag-file <path>]
   echo '<json>' | leasebroker request
 
 OPTIONS
   --request <json>     LeaseRequest as JSON string
   --rules-file <path>  Path to policy rules JSON file
+  --wag-file <path>    File holding a Workload Authorization Grant (needs identity.json)
+
+AGENT IDENTITY
+  With identity.json in the state directory, a Workload Authorization Grant can
+  ride in the request JSON as "wag" (send it on stdin, not --request: argv is
+  visible to other local users) or in --wag-file. A verified grant sets agentId
+  to <registrationId>:<sub>, so agentId may be omitted. A grant this broker
+  cannot check is refused, not ignored.
 
 OUTPUT (JSON)
   { "type": "granted", "token": "...", "leaseId": "..." }
   { "type": "pending", "reqId": "..." }
   { "type": "denied", "reason": "..." }
+  { "type": "denied", "reason": "...", "error": "invalid_grant", "actor": "operator|platform" }
 
 EXAMPLE
   leasebroker request --request '{"agentId":"a1","taskId":"t1","capabilities":[{"kind":"fs.read","paths":["./data/**"]}],"requestedDurationMs":3600000}'
@@ -298,6 +307,7 @@ async function main(): Promise<void> {
           request: { type: 'string' as const },
           'rules-file': { type: 'string' as const },
           'state-dir': { type: 'string' as const },
+          'wag-file': { type: 'string' as const },
         },
         strict: false,
       }) as { values: Record<string, string | undefined> };
@@ -308,6 +318,7 @@ async function main(): Promise<void> {
         await cmdRequest(state, {
           request: values['request'],
           rulesFile: values['rules-file'],
+          wagFile: values['wag-file'],
         });
       });
       break;

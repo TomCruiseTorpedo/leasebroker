@@ -122,6 +122,17 @@ export type CapabilityInput = z.infer<typeof CapabilitySchema>;
  * Validates a lease request from an agent.
  * Rejects missing fields, empty capabilities, and negative durations.
  */
+/** A verified agent identity, as the broker records it (see `AgentIdentity`). */
+export const AgentIdentitySchema = z
+  .object({
+    source: z.literal('wag'),
+    registrationId: z.string().min(1),
+    iss: z.string().min(1),
+    sub: z.string().min(1),
+    jti: z.string().min(1),
+  })
+  .strict();
+
 export const LeaseRequestSchema = z.object({
   agentId: z.string().min(1, 'agentId is required'),
   taskId: z.string().min(1, 'taskId is required'),
@@ -131,6 +142,7 @@ export const LeaseRequestSchema = z.object({
   requestedDurationMs: z
     .number()
     .positive('requestedDurationMs must be positive'),
+  identity: AgentIdentitySchema.optional(),
 });
 
 /** Inferred TypeScript type from the LeaseRequest schema. */
@@ -153,6 +165,7 @@ export const LeaseSchema = z.object({
   issuedAt: z.string().datetime({ message: 'issuedAt must be an ISO 8601 datetime' }),
   expiresAt: z.string().datetime({ message: 'expiresAt must be an ISO 8601 datetime' }),
   kid: z.string().min(1, 'kid (key ID) is required'),
+  identity: AgentIdentitySchema.optional(),
 });
 
 /** Inferred TypeScript type from the Lease schema. */
@@ -217,6 +230,8 @@ export const PolicyRuleSchema = z.object({
     .optional(),
   /** For spend: required currency code. */
   currency: z.string().optional(),
+  /** Match only requests whose agent a Workload Authorization Grant verified. */
+  requireVerified: z.boolean().optional(),
 }).refine(
   (rule) => rule.maxTotalDurationMs === undefined || rule.durationHalfLifeMs !== undefined,
   {

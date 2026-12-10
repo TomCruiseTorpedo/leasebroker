@@ -16,6 +16,7 @@ export type {
   Capability,
   Scope,
   // Core types
+  AgentIdentity,
   LeaseRequest,
   Lease,
   Decision,
@@ -45,6 +46,7 @@ export type {
 export {
   // Zod schemas
   CapabilitySchema,
+  AgentIdentitySchema,
   LeaseRequestSchema,
   LeaseSchema,
   PolicyRuleSchema,

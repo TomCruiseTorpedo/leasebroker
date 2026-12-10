@@ -87,6 +87,8 @@ FILES=(
   src/audit/duration-ledger.ts
   # a2a — protocol binding and gating
   src/a2a/binding.ts src/a2a/extension.ts src/a2a/gate.ts src/a2a/index.ts
+  # identity — Workload Authorization Grant verification (agent identity input)
+  src/identity/config.ts src/identity/jti-store.ts src/identity/verify.ts src/identity/index.ts
   # cli — shared state handling and the commands that carry no divergent options
   src/cli/state.ts src/cli/wire.ts src/cli/file-lock.ts
   src/cli/commands/approve.ts src/cli/commands/deny.ts src/cli/commands/pending.ts

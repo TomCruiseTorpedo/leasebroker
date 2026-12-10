@@ -63,12 +63,40 @@ export type Capability =
 export type Scope = Capability;
 
 // ---------------------------------------------------------------------------
+// AgentIdentity
+// ---------------------------------------------------------------------------
+
+/**
+ * How an agent's identity was established, when it was established at all.
+ *
+ * Present only when a Workload Authorization Grant from a registered Workload
+ * Identity Provider verified (`src/identity`). Then `agentId` is the principal
+ * `<registrationId>:<sub>`. The broker sets this field itself from a verified
+ * grant and discards any value a caller supplies, so its presence means
+ * "verified", never "claimed".
+ */
+export type AgentIdentity = {
+  source: 'wag';
+  /** The operator's registration that matched the grant. */
+  registrationId: string;
+  /** Grant issuer (the registration's issuer). */
+  iss: string;
+  /** Grant subject: the agent identifier, opaque and never reassigned by its issuer. */
+  sub: string;
+  /** Grant id, for tracing; each grant is accepted once. */
+  jti: string;
+};
+
+// ---------------------------------------------------------------------------
 // LeaseRequest
 // ---------------------------------------------------------------------------
 
 /** An agent's request for a capability lease. */
 export type LeaseRequest = {
-  /** Stable identifier for the requesting agent. */
+  /**
+   * Identifier for the requesting agent. Self-declared unless `identity` is
+   * present, in which case it is the verified principal.
+   */
   agentId: string;
   /** Identifier for the task requiring these capabilities. */
   taskId: string;
@@ -76,6 +104,8 @@ export type LeaseRequest = {
   capabilities: Capability[];
   /** How long the agent needs the lease, in milliseconds. */
   requestedDurationMs: number;
+  /** Set by the broker from a verified grant only; a caller-supplied value is discarded. */
+  identity?: AgentIdentity;
 };
 
 // ---------------------------------------------------------------------------
@@ -101,6 +131,12 @@ export type Lease = {
   expiresAt: string;
   /** Key ID used to sign this lease (for key rotation). */
   kid: string;
+  /**
+   * How `agentId` was established, when a grant verified it. Informational:
+   * it constrains nothing at enforcement, so an older verifier that drops it
+   * loses attribution, not safety.
+   */
+  identity?: AgentIdentity;
 };
 
 // ---------------------------------------------------------------------------
@@ -364,4 +400,10 @@ export type PolicyRule = {
   maxCapMinor?: number;
   /** For spend: required currency. */
   currency?: string;
+  /**
+   * If true, the rule matches only requests whose agent was verified by a
+   * Workload Authorization Grant. Use it with `agentId` to make an
+   * agent-scoped rule as strong as the grant, not as a self-declared name.
+   */
+  requireVerified?: boolean;
 };

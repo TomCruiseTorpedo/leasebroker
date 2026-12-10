@@ -124,7 +124,7 @@ Capability kinds are `fs.read` and `fs.write` (both take `paths`), `http.call` (
 
 Prints a JSON outcome: `{ type: 'granted', token, leaseId }`, `{ type: 'pending', reqId }` (veto-required), or `{ type: 'denied', reason }` (exits 2).
 
-> **`agentId` is not authenticated, by design.** leasebroker is not an identity provider: it governs *capabilities* (what may be done) and assumes agent identity is established upstream. Nothing here verifies the string, so a rule scoped with `agentId` is exactly as strong as whatever establishes identity in front of it. What *is* authenticated is the lease itself: every issued token is PASETO v4.public and its signature is verified on every call. Rules that omit `agentId` do not depend on this at all.
+> **`agentId` is self-declared unless you configure agent identity.** leasebroker is not an identity provider: it governs *capabilities* (what may be done). By default nothing verifies the string, so a rule scoped with `agentId` is exactly as strong as whatever establishes identity in front of it. To verify it, put an `identity.json` in the state directory and send a Workload Authorization Grant with the request (a `wag` field on stdin, or `--wag-file`): a verified grant makes `agentId` the principal `<registrationId>:<sub>`, and rules with `requireVerified: true` match only such agents. See [docs/agent-identity.md](docs/agent-identity.md). What is always authenticated is the lease itself: every issued token is PASETO v4.public and its signature is verified on every call.
 
 ### `leasebroker pending`
 
@@ -409,6 +409,7 @@ capabilities:
   - policy: declarative JSON allow rules; effect allow | veto-required; no matching rule means deny
   - rule limits: maxDurationMs clamps one lease; maxTotalDurationMs with durationHalfLifeMs bounds total lease time per rule
   - human approval: veto-required rules hold the request as pending until approve or deny
+  - agent identity (opt-in): verifies Workload Authorization Grants (draft-carleton-workload-authz-grant; JWT typ oauth-wag+jwt, RFC 7523 jwt-bearer shape) from registered Workload Identity Providers; principal <registrationId>:<sub>; jti replay store; rules with requireVerified match only verified agents
   - revocation: revoke a lease before expiry; the proxy refuses it on the next call
   - enforcement: MCP stdio proxy checks every tools/call; unmapped tools pass through and log passthrough, or are denied with --strict
   - audit: append-only SHA-256 hash-chained log; audit --verify checks the stored file
@@ -436,7 +437,8 @@ interfaces:
 inputs: lease request JSON with agentId, taskId, capabilities[] and requestedDurationMs; policy rules JSON array; downstream MCP server command
 outputs: JSON outcome with type granted, pending or denied; PASETO token; audit.jsonl; anchors/*.ots; OpenTelemetry log records (opt-in)
 limits:
-  - agentId is self-declared and not authenticated; identity is assumed to be established upstream
+  - agentId is self-declared unless identity.json is configured; then a Workload Authorization Grant verifies it (docs/agent-identity.md)
+  - agent identity is verified at request time by the CLI; hosted agent platforms present grants only to a public OAuth token endpoint, which this local CLI does not provide
   - unmapped tools are ungoverned by default; use serve --strict to deny them
   - serve fronts one downstream server over stdio
   - local-first and single-operator; state is files in a local directory (keys.json holds the signing key); no hosted service
@@ -455,6 +457,9 @@ Load a policy with `leasebroker policy load --rules-file rules.json`, then issue
 
 **How do I require human approval before an agent gets access?**
 Set `"effect": "veto-required"` on the rule. The request returns `{"type":"pending"}`; a person runs `leasebroker pending`, then `leasebroker approve <reqId>` or `leasebroker deny <reqId>`.
+
+**How do I verify which AI agent is asking for access?**
+Register the agent platform's Workload Identity Provider in `identity.json`, then send its Workload Authorization Grant with the request (`wag` field on stdin, or `--wag-file`). A verified grant sets `agentId` to `<registrationId>:<sub>`; add `requireVerified: true` to rules that must not match a self-declared name. Details: `docs/agent-identity.md`.
 
 **How do I revoke an agent's access mid-session?**
 Run `leasebroker revoke <leaseId>`. The proxy refuses that lease on its next call.
