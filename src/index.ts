@@ -83,3 +83,8 @@ export type { ToolActionResolver, ProxyServerOptions } from './enforce/proxy.js'
 // A2A lane (lease extension profile — docs/a2a-lease-extension-v1.md, ADR-F)
 // ---------------------------------------------------------------------------
 export * from './a2a/index.js';
+
+// ---------------------------------------------------------------------------
+// Agent identity — verify Workload Authorization Grants (src/identity)
+// ---------------------------------------------------------------------------
+export * from './identity/index.js';

@@ -182,6 +182,15 @@ export class DeclarativePolicyEngine implements PolicyEngine {
       return false;
     }
 
+    // Filter by verification. `identity` is set only by the broker, from a
+    // grant `verifyWag` accepted, so a rule that requires it is as strong as
+    // the grant rather than as a self-declared name. Pair it with `agentId`
+    // (now the principal `<registrationId>:<sub>`) for an agent-scoped rule
+    // that cannot be selected by renaming.
+    if (rule.requireVerified === true && request.identity?.source !== 'wag') {
+      return false;
+    }
+
     // Filter by capability kind
     if (rule.capabilityKind !== undefined && rule.capabilityKind !== cap.kind) {
       return false;

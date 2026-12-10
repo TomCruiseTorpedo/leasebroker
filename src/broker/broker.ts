@@ -33,6 +33,7 @@ import type {
   Signer,
 } from '../contract/index.js';
 import { LeaseRequestSchema } from '../contract/index.js';
+import { isVerifiedAgent, type VerifiedAgent } from '../identity/index.js';
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -141,11 +142,16 @@ export class Broker {
    * Validates, evaluates, and dispatches to grant / veto / deny.
    * Audit events are appended for every request and every decision.
    *
+   * @param verified Optional agent whose Workload Authorization Grant passed
+   *   `verifyWag`. Only then does the request carry an `identity`; any
+   *   `identity` the caller put in `req` is discarded, so its presence always
+   *   means "verified", never "claimed".
+   *
    * @returns `GrantedResult` — lease issued and token returned
    * @returns `PendingResult` — veto required; awaiting human approval
    * @returns `DeniedResult`  — request was denied by policy or validation
    */
-  request(req: LeaseRequest): IssueResult {
+  request(req: LeaseRequest, verified?: VerifiedAgent): IssueResult {
     // 1. Validate at the trust boundary
     const parsed = LeaseRequestSchema.safeParse(req);
     if (!parsed.success) {
@@ -154,8 +160,31 @@ export class Broker {
         reason: `Invalid request: ${parsed.error.message}`,
       };
     }
-    const validReq = parsed.data;
+    // Identity is the broker's to set, never the caller's.
+    const validReq: LeaseRequest = { ...parsed.data };
+    delete validReq.identity;
+
+    if (verified !== undefined && !isVerifiedAgent(verified)) {
+      // A look-alike object, not one verifyWag returned. Refuse rather than
+      // drop it: a caller that tried to assert an identity should hear no.
+      return {
+        type: 'denied',
+        reason: 'identity was not produced by verifyWag; refusing an unverified identity',
+      };
+    }
     const reqId = randomUUID();
+
+    if (verified !== undefined && validReq.agentId !== verified.principal) {
+      // A verified grant names one agent. A request that calls itself
+      // something else is a misconfiguration or an impersonation attempt;
+      // either way it is denied and recorded, never silently rewritten.
+      this.#appendRequestEvent(reqId, validReq);
+      const reason =
+        `agentId '${validReq.agentId}' does not match the verified principal '${verified.principal}'`;
+      this.#appendDecisionEvent(reqId, 'deny', reason);
+      return { type: 'denied', reason };
+    }
+    if (verified !== undefined) validReq.identity = verified.identity;
 
     // 2. Audit the incoming request
     this.#appendRequestEvent(reqId, validReq);
@@ -334,6 +363,7 @@ export class Broker {
       issuedAt,
       expiresAt,
       kid: this.#kid,
+      ...(req.identity !== undefined ? { identity: req.identity } : {}),
     };
 
     const token = this.#signer.issue(lease);
@@ -359,6 +389,7 @@ export class Broker {
       requestId: reqId,
       detail: {
         agentId: lease.agentId,
+        ...(lease.identity !== undefined ? { identity: lease.identity } : {}),
         taskId: lease.taskId,
         issuedAt,
         expiresAt,
@@ -389,6 +420,7 @@ export class Broker {
       requestId: reqId,
       detail: {
         agentId: req.agentId,
+        ...(req.identity !== undefined ? { identity: req.identity } : {}),
         taskId: req.taskId,
         capabilities: req.capabilities,
         requestedDurationMs: req.requestedDurationMs,
